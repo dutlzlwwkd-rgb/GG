@@ -1,34 +1,60 @@
 name: Build APK
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip project
-        run: unzip -q ledger-android-project.zip -d app
+
+      - name: Unzip project (저장소에 올린 zip을 자동으로 풀기)
+        run: |
+          ZIP=$(ls -1 *.zip | head -n1)
+          if [ -z "$ZIP" ]; then echo "zip 파일이 없어요"; exit 1; fi
+          echo "사용할 zip: $ZIP"
+          rm -rf proj && mkdir proj && unzip -q -o "$ZIP" -d proj
+          PJ=$(dirname "$(find proj -maxdepth 3 -name package.json -not -path '*/node_modules/*' | head -n1)")
+          echo "PROJ=$PJ" >> "$GITHUB_ENV"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+
       - name: Install
-        working-directory: app
+        working-directory: ${{ env.PROJ }}
         run: npm ci
-      - name: Sync
-        working-directory: app
+
+      - name: Capacitor sync
+        working-directory: ${{ env.PROJ }}
         run: npx cap sync android
+
       - name: Accept Android licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
       - name: Build release APK
-        working-directory: app/android
+        working-directory: ${{ env.PROJ }}/android
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
+
       - uses: actions/upload-artifact@v4
         with:
-          name: family-ledger-apk
-          path: app/android/app/build/outputs/apk/release/app-release.apk
+          name: samguk-apk
+          path: ${{ env.PROJ }}/android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Publish download link (Releases)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp "$PROJ/android/app/build/outputs/apk/release/app-release.apk" samguk.apk
+          gh release delete latest --yes --cleanup-tag -R "$GITHUB_REPOSITORY" || true
+          gh release create latest samguk.apk -R "$GITHUB_REPOSITORY" --title "삼국쟁패 (빌드 #${{ github.run_number }})" --notes "자동 빌드된 APK"
