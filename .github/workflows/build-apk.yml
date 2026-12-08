@@ -48,13 +48,13 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: samguk-apk
+          name: samhan-apk
           path: ${{ env.PROJ }}/android/app/build/outputs/apk/release/app-release.apk
 
       - name: Publish download link (Releases)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp "$PROJ/android/app/build/outputs/apk/release/app-release.apk" samguk.apk
+          cp "$PROJ/android/app/build/outputs/apk/release/app-release.apk" samhan.apk
           gh release delete latest --yes --cleanup-tag -R "$GITHUB_REPOSITORY" || true
-          gh release create latest samguk.apk -R "$GITHUB_REPOSITORY" --title "삼국쟁패 (빌드 #${{ github.run_number }})" --notes "자동 빌드된 APK"
+          gh release create latest samhan.apk -R "$GITHUB_REPOSITORY" --title "삼한일통 (빌드 #${{ github.run_number }})" --notes "삼한일통 — 자동 빌드된 APK"
